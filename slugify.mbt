@@ -62,21 +62,14 @@ pub fn RuleSet::new(
 ///|
 pub fn RuleSet::extend(
   self : RuleSet,
-  char_map? : Array[(Char, String)],
-  drop_chars? : Array[Char],
-  separator_chars? : Array[Char],
+  char_map? : Array[(Char, String)] = [],
+  drop_chars? : Array[Char] = [],
+  separator_chars? : Array[Char] = [],
 ) -> RuleSet {
-  let added_char_map = if char_map is Some(value) { value } else { [] }
-  let added_drop_chars = if drop_chars is Some(value) { value } else { [] }
-  let added_separator_chars = if separator_chars is Some(value) {
-    value
-  } else {
-    []
-  }
   build_ruleset(
-    merge_char_map(self.raw_char_map, added_char_map),
-    union_chars(self.raw_drop_chars, added_drop_chars),
-    union_chars(self.raw_separator_chars, added_separator_chars),
+    merge_char_map(self.raw_char_map, char_map),
+    union_chars(self.raw_drop_chars, drop_chars),
+    union_chars(self.raw_separator_chars, separator_chars),
   )
 }
 
