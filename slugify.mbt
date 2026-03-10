@@ -98,10 +98,11 @@ pub fn slugify(
   options? : SlugOptions = SlugOptions::default(),
   rules? : RuleSet = RuleSet::default(),
 ) -> String {
+  let normalized_input = normalize_for_slug(input)
   let output : Array[Char] = []
   let mut last_is_separator = false
 
-  for c in input {
+  for c in normalized_input {
     if rules.drop_buckets.contains(c) {
       continue
     }
@@ -363,6 +364,30 @@ fn normalize_ascii(c : Char, lowercase : Bool) -> Char {
     return c
   }
   c.to_ascii_lowercase()
+}
+
+///|
+fn normalize_for_slug(input : String) -> String {
+  let normalized = @normalization.nfkd(input)
+  let filtered : Array[Char] = []
+  for c in normalized {
+    if !is_combining_mark(c) {
+      filtered.push(c)
+    }
+  }
+  [..filtered]
+}
+
+///|
+fn is_combining_mark(c : Char) -> Bool {
+  match c {
+    '\u{0300}'..='\u{036F}' => true
+    '\u{1AB0}'..='\u{1AFF}' => true
+    '\u{1DC0}'..='\u{1DFF}' => true
+    '\u{20D0}'..='\u{20FF}' => true
+    '\u{FE20}'..='\u{FE2F}' => true
+    _ => false
+  }
 }
 
 ///|

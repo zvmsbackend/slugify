@@ -6,6 +6,16 @@ test "slugify default behavior" {
 }
 
 ///|
+test "slugify normalizes decomposed accents" {
+  assert_eq(slugify("Cafe\u{0301}"), "cafe")
+}
+
+///|
+test "slugify normalizes fullwidth forms" {
+  assert_eq(slugify("ＡＢＣ １２３"), "abc-123")
+}
+
+///|
 test "slugify removes non latin by default" {
   assert_eq(slugify("中文标题"), "")
 }
