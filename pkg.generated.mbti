@@ -1,0 +1,37 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "sennenki/slugify"
+
+// Values
+pub fn slugify(String, options? : SlugOptions, rules? : RuleSet) -> String
+
+// Errors
+
+// Types and methods
+type Buckets[T]
+
+pub struct RuleSet {
+  raw_char_map : Array[(Char, String)]
+  raw_drop_chars : Array[Char]
+  raw_separator_chars : Array[Char]
+  char_map_buckets : Buckets[(Char, String)]
+  drop_buckets : Buckets[Char]
+  separator_buckets : Buckets[Char]
+}
+pub fn RuleSet::extend(Self, char_map? : Array[(Char, String)], drop_chars? : Array[Char], separator_chars? : Array[Char]) -> Self
+pub fn RuleSet::merge(Self, Self) -> Self
+pub fn RuleSet::new(char_map? : Array[(Char, String)], drop_chars? : Array[Char], separator_chars? : Array[Char]) -> Self
+pub impl Default for RuleSet
+
+pub(all) struct SlugOptions {
+  separator : Char
+  lowercase : Bool
+  trim_separator : Bool
+  max_length : Int?
+  ascii_only : Bool
+}
+pub impl Default for SlugOptions
+
+// Type aliases
+
+// Traits
+
