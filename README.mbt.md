@@ -46,6 +46,14 @@ let rules = RuleSet::default().extend(char_map=[('\u{2764}', "love")])
 assert_eq(slugify("I \u{2764} MoonBit", rules~), "i-love-moonbit")
 ```
 
+`word_map` supports boundary-aware phrase replacement with longest-match priority.
+
+```moonbit nocheck
+let rules = RuleSet::new(word_map=[("new", "n"), ("new york", "ny")])
+assert_eq(slugify("new york city", rules~), "ny-city")
+assert_eq(slugify("concatenate cat", rules=RuleSet::new(word_map=[("cat", "feline")])) , "concatenate-feline")
+```
+
 `char_map` uses right-hand precedence when merged.
 
 ```moonbit nocheck
@@ -58,5 +66,7 @@ assert_eq(slugify("I \u{2764}", rules=merged), "i-heart")
 ## Behavior Notes
 
 - Default `ascii_only` is `true`, so non-ASCII code points (for example CJK and emoji) are removed unless mapped by rules.
+- Processing order is: normalization (`NFKD`) -> combining-mark stripping -> `word_map` -> character-level rules.
+- `word_map` only matches at word boundaries and chooses the longest candidate when multiple keys match.
 - Normalization happens before rule matching, so decomposed and precomposed forms behave consistently.
 - If the final slug is empty, `slugify` returns an empty string `""`.

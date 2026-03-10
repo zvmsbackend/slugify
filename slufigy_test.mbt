@@ -70,3 +70,15 @@ test "ruleset extend unions separator chars" {
   let rules = RuleSet::default().extend(separator_chars=['|'])
   assert_eq(slugify("A|B", rules~), "a-b")
 }
+
+///|
+test "ruleset word map applies longest match at boundaries" {
+  let rules = RuleSet::new(word_map=[("new", "n"), ("new york", "ny")])
+  assert_eq(slugify("new york city", rules~), "ny-city")
+}
+
+///|
+test "ruleset word map does not match inside words" {
+  let rules = RuleSet::new(word_map=[("cat", "feline")])
+  assert_eq(slugify("concatenate cat", rules~), "concatenate-feline")
+}

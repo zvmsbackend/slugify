@@ -9,9 +9,11 @@ pub(all) struct SlugOptions {
 
 ///|
 pub struct RuleSet {
+  raw_word_map : Array[(String, String)]
   raw_char_map : Array[(Char, String)]
   raw_drop_chars : Array[Char]
   raw_separator_chars : Array[Char]
+  word_map_buckets : Buckets[(Array[Char], String)]
   char_map_buckets : Buckets[(Char, String)]
   drop_buckets : Buckets[Char]
   separator_buckets : Buckets[Char]
@@ -35,10 +37,16 @@ pub impl Default for RuleSet with default() {
 
 ///|
 pub fn RuleSet::new(
+  word_map? : Array[(String, String)],
   char_map? : Array[(Char, String)],
   drop_chars? : Array[Char],
   separator_chars? : Array[Char],
 ) -> RuleSet {
+  let resolved_word_map = if word_map is Some(value) {
+    normalize_word_map(value)
+  } else {
+    default_word_map
+  }
   let resolved_char_map = if char_map is Some(value) {
     dedupe_char_map(value)
   } else {
@@ -55,18 +63,20 @@ pub fn RuleSet::new(
     default_separator_chars
   }
   build_ruleset(
-    resolved_char_map, resolved_drop_chars, resolved_separator_chars,
+    resolved_word_map, resolved_char_map, resolved_drop_chars, resolved_separator_chars,
   )
 }
 
 ///|
 pub fn RuleSet::extend(
   self : RuleSet,
+  word_map? : Array[(String, String)] = [],
   char_map? : Array[(Char, String)] = [],
   drop_chars? : Array[Char] = [],
   separator_chars? : Array[Char] = [],
 ) -> RuleSet {
   build_ruleset(
+    merge_word_map(self.raw_word_map, normalize_word_map(word_map)),
     merge_char_map(self.raw_char_map, char_map),
     union_chars(self.raw_drop_chars, drop_chars),
     union_chars(self.raw_separator_chars, separator_chars),
@@ -76,6 +86,7 @@ pub fn RuleSet::extend(
 ///|
 pub fn RuleSet::merge(self : RuleSet, other : RuleSet) -> RuleSet {
   build_ruleset(
+    merge_word_map(self.raw_word_map, other.raw_word_map),
     merge_char_map(self.raw_char_map, other.raw_char_map),
     union_chars(self.raw_drop_chars, other.raw_drop_chars),
     union_chars(self.raw_separator_chars, other.raw_separator_chars),
@@ -92,10 +103,11 @@ pub fn slugify(
   rules? : RuleSet = RuleSet::default(),
 ) -> String {
   let normalized_input = normalize_for_slug(input)
+  let expanded_input = apply_word_map(normalized_input, rules)
   let output : Array[Char] = []
   let mut last_is_separator = false
 
-  for c in normalized_input {
+  for c in expanded_input {
     if rules.drop_buckets.contains(c) {
       continue
     }
@@ -151,10 +163,20 @@ pub fn slugify(
 
 ///|
 fn build_ruleset(
+  raw_word_map : Array[(String, String)],
   raw_char_map : Array[(Char, String)],
   raw_drop_chars : Array[Char],
   raw_separator_chars : Array[Char],
 ) -> RuleSet {
+  let word_map_buckets = Buckets::new_word(257)
+  for pair in raw_word_map {
+    let (from, to) = pair
+    let key_chars : Array[Char] = [..from]
+    if !key_chars.is_empty() {
+      word_map_buckets[key_chars[0]].push((key_chars, to))
+    }
+  }
+
   let char_map_buckets = Buckets::new_pair(257)
   for pair in raw_char_map {
     char_map_buckets[pair.0].push(pair)
@@ -171,9 +193,11 @@ fn build_ruleset(
   }
 
   {
+    raw_word_map,
     raw_char_map,
     raw_drop_chars,
     raw_separator_chars,
+    word_map_buckets,
     char_map_buckets,
     drop_buckets,
     separator_buckets,
@@ -194,9 +218,38 @@ fn merge_char_map(
 }
 
 ///|
+fn merge_word_map(
+  left : Array[(String, String)],
+  right : Array[(String, String)],
+) -> Array[(String, String)] {
+  let merged : Array[(String, String)] = [..left]
+  for pair in right {
+    let (key, value) = pair
+    upsert_word_pair(merged, key, value)
+  }
+  merged
+}
+
+///|
 fn upsert_pair(
   entries : Array[(Char, String)],
   key : Char,
+  value : String,
+) -> Unit {
+  for i in 0..<entries.length() {
+    let (existing_key, _) = entries[i]
+    if existing_key == key {
+      entries[i] = (key, value)
+      return
+    }
+  }
+  entries.push((key, value))
+}
+
+///|
+fn upsert_word_pair(
+  entries : Array[(String, String)],
+  key : String,
   value : String,
 ) -> Unit {
   for i in 0..<entries.length() {
@@ -226,6 +279,21 @@ fn dedupe_char_map(entries : Array[(Char, String)]) -> Array[(Char, String)] {
   for pair in entries {
     let (key, value) = pair
     upsert_pair(deduped, key, value)
+  }
+  deduped
+}
+
+///|
+fn normalize_word_map(
+  entries : Array[(String, String)],
+) -> Array[(String, String)] {
+  let deduped : Array[(String, String)] = []
+  for pair in entries {
+    let (from, to) = pair
+    let normalized_key = normalize_for_slug(from)
+    if normalized_key != "" {
+      upsert_word_pair(deduped, normalized_key, to)
+    }
   }
   deduped
 }
@@ -304,6 +372,9 @@ fn default_char_map() -> Array[(Char, String)] {
 }
 
 ///|
+let default_word_map : Array[(String, String)] = []
+
+///|
 let default_drop_chars : Array[Char] = ['\'', '"']
 
 ///|
@@ -316,6 +387,11 @@ struct Buckets[T](FixedArray[Array[T]])
 
 ///|
 fn Buckets::new_pair(size : Int) -> Buckets[(Char, String)] {
+  FixedArray::makei(size, _ => [])
+}
+
+///|
+fn Buckets::new_word(size : Int) -> Buckets[(Array[Char], String)] {
   FixedArray::makei(size, _ => [])
 }
 
@@ -369,6 +445,95 @@ fn normalize_for_slug(input : String) -> String {
     }
   }
   [..filtered]
+}
+
+///|
+fn apply_word_map(input : String, rules : RuleSet) -> String {
+  if rules.raw_word_map.is_empty() {
+    return input
+  }
+  let input_chars : Array[Char] = [..input]
+  let output : Array[Char] = []
+  let mut index = 0
+  while index < input_chars.length() {
+    if find_word_match(input_chars, index, rules)
+      is Some((matched_len, replacement)) {
+      for c in replacement {
+        output.push(c)
+      }
+      index = index + matched_len
+    } else {
+      output.push(input_chars[index])
+      index = index + 1
+    }
+  }
+  [..output]
+}
+
+///|
+fn find_word_match(
+  chars : Array[Char],
+  index : Int,
+  rules : RuleSet,
+) -> (Int, String)? {
+  let current = chars[index]
+  let candidates = rules.word_map_buckets[current]
+  let mut best_len = 0
+  let mut best_replacement = ""
+
+  for entry in candidates {
+    let (key_chars, replacement) = entry
+    let len = key_chars.length()
+    if len == 0 {
+      continue
+    }
+    if len <= best_len {
+      continue
+    }
+    if !is_word_boundary(chars, index) {
+      continue
+    }
+    if !matches_at(chars, index, key_chars) {
+      continue
+    }
+    if !is_word_boundary(chars, index + len) {
+      continue
+    }
+    best_len = len
+    best_replacement = replacement
+  }
+
+  if best_len > 0 {
+    Some((best_len, best_replacement))
+  } else {
+    None
+  }
+}
+
+///|
+fn matches_at(chars : Array[Char], index : Int, needle : Array[Char]) -> Bool {
+  if index + needle.length() > chars.length() {
+    return false
+  }
+  for i in 0..<needle.length() {
+    if chars[index + i] != needle[i] {
+      return false
+    }
+  }
+  true
+}
+
+///|
+fn is_word_boundary(chars : Array[Char], index : Int) -> Bool {
+  if index <= 0 || index >= chars.length() {
+    return true
+  }
+  !is_word_char(chars[index - 1]) || !is_word_char(chars[index])
+}
+
+///|
+fn is_word_char(c : Char) -> Bool {
+  c.is_ascii_alphabetic() || c.is_ascii_digit()
 }
 
 ///|
