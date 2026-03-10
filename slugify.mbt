@@ -5,6 +5,7 @@ pub(all) struct SlugOptions {
   trim_separator : Bool
   max_length : Int?
   ascii_only : Bool
+  fallback : String?
 }
 
 ///|
@@ -27,6 +28,7 @@ pub impl Default for SlugOptions with default() {
     trim_separator: true,
     max_length: None,
     ascii_only: true,
+    fallback: None,
   }
 }
 
@@ -155,7 +157,11 @@ pub fn slugify(
   }
 
   if final_chars.length() == 0 {
-    ""
+    if options.fallback is Some(fallback) {
+      fallback
+    } else {
+      ""
+    }
   } else {
     [..final_chars]
   }

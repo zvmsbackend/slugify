@@ -35,8 +35,10 @@ let options : SlugOptions = {
   trim_separator: true,
   max_length: Some(7),
   ascii_only: true,
+  fallback: Some("n-a"),
 }
 assert_eq(slugify("Hello MoonBit", options~), "Hello_M")
+assert_eq(slugify("中文标题", options~), "n-a")
 ```
 
 ## Custom Rules
@@ -69,4 +71,4 @@ assert_eq(slugify("I \u{2764}", rules=merged), "i-heart")
 - Processing order is: normalization (`NFKD`) -> combining-mark stripping -> `word_map` -> character-level rules.
 - `word_map` only matches at word boundaries and chooses the longest candidate when multiple keys match.
 - Normalization happens before rule matching, so decomposed and precomposed forms behave consistently.
-- If the final slug is empty, `slugify` returns an empty string `""`.
+- If the final slug is empty, `slugify` returns `fallback` when provided, otherwise `""`.

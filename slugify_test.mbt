@@ -28,8 +28,18 @@ test "slugify supports custom options" {
     trim_separator: true,
     max_length: Some(7),
     ascii_only: true,
+    fallback: None,
   }
   assert_eq(slugify("Hello MoonBit", options~), "Hello_M")
+}
+
+///|
+test "slugify supports fallback when output is empty" {
+  let options : SlugOptions = {
+    ..SlugOptions::default(),
+    fallback: Some("n-a"),
+  }
+  assert_eq(slugify("中文标题", options~), "n-a")
 }
 
 ///|
