@@ -5,8 +5,8 @@
     "tonyfettes/unicode": "0.3.0"
   },
   "readme": "README.mbt.md",
-  "repository": "",
+  "repository": "https://github.com/zvmsbackend/slugify",
   "license": "Apache-2.0",
-  "keywords": [],
-  "description": ""
+  "keywords": ["url", "slug"],
+  "description": "Utility URL functions for MoonBit"
 }
